@@ -75,7 +75,7 @@ expand(plan, from, to, elder.mealClock, clock):
 ## 7. 解析期静态校验（非法 spec 拒绝入库）
 
 1. `EVERY_N_DAYS.n ∈ [2, 14]`；`WEEKLY.days` 非空且 ∈1-7；
-2. `times` 数量 ≤ 4 且同 slot 不重复；`fixed` 必须有合法 time；
+2. `times` 数量 ≤ 4；**饭点/睡前 slot 不重复**（重复=配置错误）；`fixed` 可多个（q8h、每日两次、术前一日多次）但时刻互异，且必须有合法 time；
 3. `course.until ≥ anchorDate`；`taper` 周期之和 ≤ 疗程长度；
 4. `missPolicy` 与 freq 兼容（`SINGLE` 禁 `TAKE_ASAP`）；
 5. 展开 dry-run：未来 14 天试算，空结果直接拒绝（"这个方案一颗药都不会生成"是用户配错的黄金信号）；同时点冲突产生 warnings。
@@ -84,7 +84,7 @@ expand(plan, from, to, elder.mealClock, clock):
 
 | 用例 | 钉死的行为 |
 |---|---|
-| anchor=1-31, n=2 跨 2 月 | 2-1 吃（按差值，不按日历奇偶） |
+| anchor=1-31, n=2 跨 2 月 | **2-2 吃、2-1 不吃**（按差值，不按日历奇偶；若按"单号日期"则 2-1 吃——这正是语义差异点。锚定日当天即第一剂） |
 | 2028-2-27 起 n=2 | 2-29 吃（闰日），3-1 停 |
 | WEEKLY[2,4,6] 跨年月 | ISO 星期正确 |
 | 饭点变更 | 已生成 dose 不动、新展开用新值 |
