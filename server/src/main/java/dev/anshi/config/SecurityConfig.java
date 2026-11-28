@@ -35,6 +35,8 @@ public class SecurityConfig {
                     .requestMatchers("/api/auth/**", "/api/health").permitAll()
                     .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                     .requestMatchers("/doc.html", "/webjars/**", "/favicon.ico").permitAll()
+                    // 演示时间控制器只在 anshi.clock.mode=virtual 时装配（生产无此 Bean）
+                    .requestMatchers("/api/dev/clock/**").permitAll()
                     .anyRequest().authenticated())
             .exceptionHandling(e -> e
                     .authenticationEntryPoint((req, resp, ex) -> writeJson(resp, objectMapper, ErrorCode.UNAUTHORIZED))

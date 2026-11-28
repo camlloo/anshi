@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /** M0 验收：上下文装配成功 = Flyway 9 表在真实 MySQL 上迁移通过 + MyBatis-Plus/Clock Bean 就绪。 */
-@SpringBootTest
+@SpringBootTest(properties = "anshi.scheduler.enabled=false")
 class AnshiApplicationTests {
 
     @Autowired

@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** M0 验收：Redis（WSL docker redis-stack，密码见 application.yml 默认值）读写连通。 */
-@SpringBootTest
+@SpringBootTest(properties = "anshi.scheduler.enabled=false")
 class RedisConnectivityTests {
 
     @Autowired

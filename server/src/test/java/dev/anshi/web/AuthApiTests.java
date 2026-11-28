@@ -70,10 +70,10 @@ class AuthApiTests {
         assertFalse(token.isBlank());
         assertEquals(username, node.path("data").path("username").asText());
 
-        // 带合法令牌访问受保护路由：鉴权应通过（真实路由 M1+ 才有，预期 404 而非 401）
+        // 带合法令牌访问受保护路由：鉴权应通过（M2 起 /api/doses/today 已实现 → 200）
         mockMvc.perform(get("/api/doses/today").param("elderId", "1")
                         .header("Authorization", "Bearer " + token))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isOk());
     }
 
     @Test

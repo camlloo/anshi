@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 物化链路集成测：真实 MySQL。类级事务回滚，不污染库。
  * 核心语义：同一窗口重算幂等；饭点变更只影响未展开的天（已物化行永不动，I-2）。
  */
-@SpringBootTest
+@SpringBootTest(properties = "anshi.scheduler.enabled=false")
 @Transactional
 class DoseMaterializerTests {
 

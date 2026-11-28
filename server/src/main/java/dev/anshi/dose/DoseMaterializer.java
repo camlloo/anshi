@@ -4,6 +4,7 @@ import dev.anshi.plan.InvalidSpecException;
 import dev.anshi.plan.PlanEngine;
 import dev.anshi.plan.model.ExpansionResult;
 import dev.anshi.plan.model.MealClock;
+import dev.anshi.plan.model.MissPolicy;
 import dev.anshi.plan.model.PlannedDose;
 import dev.anshi.plan.model.ScheduleSpec;
 import dev.anshi.dose.model.DoseStatus;
@@ -36,6 +37,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 public class DoseMaterializer {
 
     private final DoseRecordMapper doseRecordMapper;
+    private final TaskRegistrar taskRegistrar;
     private final Clock clock;
 
     /** @return 新插入的 dose 行数。 */
@@ -64,8 +66,12 @@ public class DoseMaterializer {
                 continue;
             }
             for (PlannedDose dose : result.doses()) {
-                if (insert(plan, dose)) {
+                DoseRecordPO row = insert(plan, dose);
+                if (row != null) {
                     inserted++;
+                    // 新物化的 dose 立即注册延迟任务（提醒/再催/升级/记漏），对账 Job 兜底重挂
+                    taskRegistrar.registerFor(row.getId(), dose.plannedAt(),
+                            MissPolicy.valueOf(dose.missPolicy().name()));
                 }
             }
         }
@@ -87,7 +93,8 @@ public class DoseMaterializer {
         return days;
     }
 
-    private boolean insert(DosePlanPO plan, PlannedDose dose) {
+    /** @return 插入成功（含回填 id）的行；撞唯一键返回 null（幂等跳过）。 */
+    private DoseRecordPO insert(DosePlanPO plan, PlannedDose dose) {
         DoseRecordPO row = new DoseRecordPO();
         row.setPlanId(plan.getId());
         row.setPlanVersion(plan.getVersion());
@@ -100,10 +107,10 @@ public class DoseMaterializer {
         row.setCreatedAt(LocalDateTime.now(clock));
         try {
             doseRecordMapper.insert(row);
-            return true;
+            return row;
         } catch (DuplicateKeyException ignored) {
             // 并发展开或窗口重叠：唯一索引兜底，幂等跳过
-            return false;
+            return null;
         }
     }
 }

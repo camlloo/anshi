@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 滚动任务：只展开 ACTIVE 方案；窗口 today..today+13；同日重跑幂等。 */
-@SpringBootTest
+@SpringBootTest(properties = "anshi.scheduler.enabled=false")
 @Transactional
 class RollingExpandJobTests {
 
