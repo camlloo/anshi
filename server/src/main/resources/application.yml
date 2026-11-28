@@ -49,6 +49,12 @@ anshi:
     secret: ${ANSHI_JWT_SECRET:anshi-dev-secret-0123456789abcdef-0123456789abcdef}
     user-token-days: 7
     elder-token-hours: 12
+  llm:
+    # 视觉建档解析：无 key → MockProvider（mock-mode: normal|repairable|parse-error|provider-down）
+    base-url: ${ANSHI_LLM_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
+    api-key: ${ANSHI_LLM_API_KEY:}
+    vision-model: ${ANSHI_LLM_VISION_MODEL:glm-4v-flash}
+    mock-mode: ${ANSHI_LLM_MOCK_MODE:normal}
 
 logging:
   level:

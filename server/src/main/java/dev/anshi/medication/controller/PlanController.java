@@ -1,0 +1,40 @@
+package dev.anshi.medication.controller;
+
+import dev.anshi.common.Result;
+import dev.anshi.medication.PlanAppService;
+import dev.anshi.medication.dto.PlanDto.StopReq;
+import dev.anshi.security.JwtService.AuthPrincipal;
+import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+
+/** 方案生效/停药（API.md medication/plan 段）。 */
+@RestController
+public class PlanController {
+
+    private final PlanAppService planAppService;
+
+    public PlanController(PlanAppService planAppService) {
+        this.planAppService = planAppService;
+    }
+
+    /** 创建给药方案：静态校验(2101) + dry-run(2102) + 立即物化 14 天。 */
+    @PostMapping("/api/medications/{id}/plans")
+    public Result<Map<String, Object>> create(@PathVariable Long id,
+                                              @RequestBody PlanAppService.CreatePlanReq req,
+                                              @AuthenticationPrincipal AuthPrincipal principal) {
+        return Result.ok(planAppService.createPlan(id, req, principal));
+    }
+
+    /** 停药（含原因，留事件）。 */
+    @PostMapping("/api/plans/{id}/stop")
+    public Result<Map<String, Object>> stop(@PathVariable Long id, @Valid @RequestBody StopReq req,
+                                            @AuthenticationPrincipal AuthPrincipal principal) {
+        return Result.ok(planAppService.stop(id, req.reason(), principal));
+    }
+}

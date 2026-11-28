@@ -1,5 +1,7 @@
 package dev.anshi.common;
 
+import dev.anshi.plan.DryRunEmptyException;
+import dev.anshi.plan.InvalidSpecException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -10,6 +12,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+import java.util.Map;
 
 /**
  * 全局异常 → 统一 Result 结构。安全层的 401/403 由 SecurityConfig 的
@@ -54,6 +58,20 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<Result<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
         return status(ErrorCode.METHOD_NOT_ALLOWED);
+    }
+
+    /** plan 域异常 → API 错误码翻译（2101 带字段级 errors / 2102 空展开）。 */
+    @ExceptionHandler(InvalidSpecException.class)
+    public ResponseEntity<Result<Object>> handleInvalidSpec(InvalidSpecException e) {
+        return ResponseEntity.status(ErrorCode.PLAN_SPEC_INVALID.getHttpStatus())
+                .body(new Result<>(ErrorCode.PLAN_SPEC_INVALID.getCode(), e.getMessage(),
+                        Map.of("errors", e.getErrors())));
+    }
+
+    @ExceptionHandler(DryRunEmptyException.class)
+    public ResponseEntity<Result<Void>> handleDryRunEmpty(DryRunEmptyException e) {
+        return ResponseEntity.status(ErrorCode.PLAN_DRY_RUN_EMPTY.getHttpStatus())
+                .body(new Result<>(ErrorCode.PLAN_DRY_RUN_EMPTY.getCode(), e.getMessage(), null));
     }
 
     @ExceptionHandler(Exception.class)
