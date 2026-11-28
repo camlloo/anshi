@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: anshi
+
+  datasource:
+    # WSL docker mysql8 已映射到 localhost:3306；环境变量可整体覆盖
+    # Connector/J 里 characterEncoding 必须写 Java 编码名 UTF-8（MySQL 8 会自动映射到 utf8mb4）
+    url: ${ANSHI_DB_URL:jdbc:mysql://localhost:3306/anshi?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true}
+    username: ${ANSHI_DB_USER:root}
+    password: ${ANSHI_DB_PASS:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  flyway:
+    locations: classpath:db/migration
+
+  data:
+    redis:
+      host: ${ANSHI_REDIS_HOST:localhost}
+      port: ${ANSHI_REDIS_PORT:6379}
+      password: ${ANSHI_REDIS_PASS:159357yjw}
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+server:
+  port: ${ANSHI_PORT:8080}
+
+anshi:
+  clock:
+    # system（默认，用真实时间）| virtual（虚拟时钟，从 virtual-start 起步，测试/演示可拨动）
+    mode: ${ANSHI_CLOCK_MODE:system}
+    virtual-start: ${ANSHI_CLOCK_VIRTUAL_START:2026-01-01T08:00:00}
+  jwt:
+    # 生产必须用环境变量覆盖；长度须 ≥32 字节（HS256）
+    secret: ${ANSHI_JWT_SECRET:anshi-dev-secret-0123456789abcdef-0123456789abcdef}
+    user-token-days: 7
+    elder-token-hours: 12
+
+logging:
+  level:
+    dev.anshi: debug
