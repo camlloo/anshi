@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>按时 · 产品原型（暖光风格）</title>
+<style>
+/* ============ StyleKit：暖光 ============
+   像家里傍晚的灯和打开的药盒：暖米白底、大圆角白卡、杏橙主色、轻暖投影。
+   状态色为功能语义：已服 绿 / 待服 琥珀 / 漏服 暖红 / 跳过 灰。
+   长辈版签名：药盒格子卡 + 圆徽时间 + 弹性盖章反馈。
+   家人版签名：橙色圆环依从率 + 暖色梯度漏服热力格。 */
+:root {
+  --bg: #FAF6F0;            /* 暖米白画布 */
+  --card: #FFFFFF;
+  --ink: #33302B;           /* 暖深棕黑 */
+  --sub: #8A857D;           /* 暖灰次要文字 */
+  --primary: #E8763A;       /* 杏橙：灯光的温度 */
+  --primary-deep: #C75E28;
+  --primary-soft: #FDF0E6;  /* 主色 8% 底 */
+  --ok: #4C9E6F;
+  --ok-soft: #EAF6EE;
+  --warn: #C98A1F;
+  --warn-soft: #FBF1DD;
+  --miss: #D45A4A;
+  --miss-soft: #FCEFEC;
+  --skip: #9C968B;
+  --skip-soft: #F1EEE8;
+  --line: #EFE9DF;
+  --shadow-card: 0 6px 20px rgba(140, 95, 40, 0.08);
+  --shadow-btn: 0 8px 18px rgba(232, 118, 58, 0.32);
+  --r-card: 20px;
+  --r-btn: 26px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  font-family: "PingFang SC", "MiSans", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  background: #2E2A25;
+  color: var(--ink);
+  padding: 40px 16px 72px;
+}
+button:focus-visible, input:focus-visible {
+  outline: 3px solid rgba(232, 118, 58, 0.55); outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- 工具条 ---------- */
+.toolbar { max-width: 980px; margin: 0 auto 44px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.toolbar h1 { color: #F5EFE2; font-size: 18px; font-weight: 700; }
+.toolbar .note { color: rgba(245, 239, 226, 0.45); font-size: 13px; }
+.toolbar .switch { display: flex; gap: 8px; margin-left: auto; }
+.toolbar button {
+  border: 1px solid rgba(245, 239, 226, 0.25); background: transparent; color: rgba(245, 239, 226, 0.75);
+  padding: 8px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: background 200ms, color 200ms;
+}
+.toolbar button.on { background: #F5EFE2; color: #2E2A25; border-color: #F5EFE2; }
+
+/* ---------- 舞台与手机壳 ---------- */
+.stage { max-width: 980px; margin: 0 auto; display: flex; gap: 44px; justify-content: center; flex-wrap: wrap; }
+.phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.phone-label { color: rgba(245, 239, 226, 0.45); font-size: 13px; letter-spacing: 1px; }
+.phone {
+  width: 390px; height: 780px; border-radius: 44px; overflow: hidden; position: relative;
+  border: 10px solid #1B1916; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
+}
+.phone .screens { position: absolute; inset: 0; background: var(--bg); }
+.screen { position: absolute; inset: 0; display: none; flex-direction: column; overflow: hidden; }
+.screen.on { display: flex; }
+
+/* ---------- 通用卡片与状态 ---------- */
+.card {
+  background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow-card);
+  padding: 16px; margin-bottom: 14px;
+}
+.row1 { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.badge { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
+.badge.pending { background: var(--warn-soft); color: var(--warn); }
+.badge.taken { background: var(--ok-soft); color: var(--ok); }
+.badge.missed { background: var(--miss-soft); color: var(--miss); }
+.badge.skipped { background: var(--skip-soft); color: var(--skip); }
+.badge.dim { background: var(--skip-soft); color: var(--skip); }
+
+/* ---------- 锁扣主按钮（杏橙） ---------- */
+.btn {
+  display: inline-block; width: 100%; border: none; cursor: pointer; font-family: inherit;
+  background: linear-gradient(180deg, #F08A4B, var(--primary)); color: #fff;
+  border-radius: var(--r-btn); font-size: 15px; font-weight: 800;
+  padding: 14px 24px; box-shadow: var(--shadow-btn);
+  transition: transform 150ms, box-shadow 150ms;
+}
+.btn:hover { filter: brightness(1.04); }
+.btn:active { transform: translateY(3px); box-shadow: 0 3px 8px rgba(232, 118, 58, 0.28); }
+.btn.ghost { background: #fff; color: var(--primary); border: 1.5px solid #F3C7A6; box-shadow: none; }
+.btn.ghost:hover { background: var(--primary-soft); }
+.btn.ghost-gray { background: #fff; color: var(--skip); border: 1.5px solid var(--line); box-shadow: none; }
+.btn.ghost-gray:hover { background: var(--skip-soft); }
+.btn.danger { background: linear-gradient(180deg, #DE6C5C, var(--miss)); box-shadow: 0 8px 18px rgba(212, 90, 74, 0.3); }
+.btn.small { width: auto; padding: 8px 16px; font-size: 13px; border-radius: 999px; box-shadow: none; }
+.btn[disabled] { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+.btn[disabled]:active { transform: none; }
+
+/* 下划线文字链接 */
+.ulink {
+  background: none; border: none; cursor: pointer; font-family: inherit;
+  font-size: 13px; font-weight: 700; color: var(--primary);
+  padding: 0 0 3px; position: relative;
+}
+.ulink::after {
+  content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 100%;
+  background: currentColor; border-radius: 999px; opacity: 0.4;
+}
+.ulink:hover::after { opacity: 1; }
+
+/* 字段 */
+.g-field { margin-bottom: 16px; }
+.g-field label { font-size: 13px; font-weight: 700; color: var(--sub); display: block; margin-bottom: 8px; }
+.g-field .val {
+  border: 1.5px solid var(--line); background: #fff; border-radius: 14px; padding: 13px 15px;
+  transition: border-color 200ms;
+}
+.g-field .val:hover, .g-field .val:focus-within { border-color: #F3C7A6; }
+.g-field .val input {
+  width: 100%; border: none; outline: none; background: transparent;
+  font-size: 15px; font-weight: 600; font-family: inherit; color: var(--ink);
+}
+.seg { display: flex; gap: 9px; flex-wrap: wrap; }
+.seg button {
+  border: 1.5px solid var(--line); background: #fff; border-radius: 999px;
+  padding: 10px 16px; font-size: 14px; font-weight: 700; cursor: pointer; color: var(--ink);
+  font-family: inherit; transition: background 200ms, border-color 200ms;
+}
+.seg button:hover { border-color: #F3C7A6; }
+.seg button.sel { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+/* ============================================================
+   长辈版 —— 药盒格子卡 + 圆徽时间 + 弹性盖章
+   ============================================================ */
+.e-app { background: var(--bg); }
+.e-statusbar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 52px 28px 14px;
+  background: linear-gradient(165deg, #FFF1E0 0%, var(--bg) 100%);
+}
+.e-statusbar .clock { font-size: 56px; font-weight: 800; letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--ink); }
+.e-statusbar .date { font-size: 15px; font-weight: 700; color: var(--sub); background: #fff; border-radius: 999px; padding: 8px 16px; box-shadow: var(--shadow-card); }
+.e-header { padding: 0 28px 20px; background: linear-gradient(165deg, rgba(255, 241, 224, 0.6), var(--bg) 85%); }
+.e-header .who { font-size: 26px; font-weight: 800; }
+.e-header .who small { font-size: 15px; font-weight: 700; color: var(--sub); margin-left: 10px; }
+.e-progress { margin-top: 14px; height: 12px; border-radius: 999px; overflow: hidden; background: #fff; box-shadow: inset 0 1px 4px rgba(140, 95, 40, 0.12); }
+.e-progress i { display: block; height: 100%; width: 25%; border-radius: 999px; background: linear-gradient(90deg, #F08A4B, var(--primary)); }
+.e-progress-text { font-size: 14px; font-weight: 700; color: var(--sub); margin-top: 8px; }
+.e-list { flex: 1; overflow-y: auto; padding: 18px 20px 120px; }
+.e-card {
+  background: #fff; border-radius: var(--r-card); box-shadow: var(--shadow-card);
+  padding: 20px 22px; margin-bottom: 18px; position: relative;
+}
+.e-card .timebadge {
+  position: absolute; top: -14px; left: 22px; width: 76px; height: 40px; border-radius: 999px;
+  background: var(--primary); color: #fff; font-size: 18px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums;
+  box-shadow: 0 5px 12px rgba(232, 118, 58, 0.32);
+}
+.e-card.upcoming .timebadge { background: #EDE7DC; color: var(--sub); box-shadow: none; }
+.e-card.done .timebadge { background: var(--ok); box-shadow: 0 5px 12px rgba(76, 158, 111, 0.3); }
+.e-card .slot { font-size: 13px; font-weight: 700; color: var(--sub); margin: 12px 0 2px; }
+.e-card .name { font-size: 30px; font-weight: 800; line-height: 1.2; }
+.e-card .dose { font-size: 22px; font-weight: 800; color: var(--primary-deep); margin-top: 4px; }
+.e-card .policy { font-size: 14px; font-weight: 600; color: var(--sub); margin-top: 8px; background: var(--bg); border-radius: 10px; padding: 8px 12px; display: inline-block; }
+.e-card.done { background: var(--ok-soft); }
+.e-card.done .mark {
+  position: absolute; top: 18px; right: 18px; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--ok); color: #fff; font-size: 22px; font-weight: 900;
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(76, 158, 111, 0.35);
+}
+.e-card.done .name, .e-card.done .dose { color: var(--ok); }
+.e-card.done .dose { color: var(--ok); }
+.e-card.missed { background: var(--miss-soft); }
+.e-card.missed .timebadge { background: var(--miss); box-shadow: 0 5px 12px rgba(212, 90, 74, 0.3); }
+.e-card.missed .mark2 {
+  position: absolute; top: 18px; right: 18px; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--miss); color: #fff; font-size: 20px; font-weight: 900;
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(212, 90, 74, 0.35);
+}
+.e-card.missed .name, .e-card.missed .dose { color: var(--miss); }
+.e-card.missed .policy { background: #fff; }
+/* 长辈端主按钮 */
+.e-take {
+  display: block; width: 100%; margin-top: 18px; height: 96px;
+  background: linear-gradient(180deg, #F08A4B, var(--primary)); color: #fff;
+  border: none; border-radius: var(--r-btn); cursor: pointer;
+  font-size: 34px; font-weight: 900; letter-spacing: 8px; font-family: inherit;
+  box-shadow: var(--shadow-btn); transition: transform 150ms, box-shadow 150ms;
+}
+.e-take:hover { filter: brightness(1.03); }
+.e-take:active { transform: translateY(4px); box-shadow: 0 3px 8px rgba(232, 118, 58, 0.28); }
+.e-skip {
+  display: block; width: 100%; margin-top: 12px; height: 62px;
+  background: transparent; color: var(--sub); border: 2px dashed #DDD3C2;
+  border-radius: var(--r-btn); font-size: 20px; font-weight: 700; cursor: pointer; font-family: inherit;
+  transition: color 200ms, border-color 200ms;
+}
+.e-skip:hover { color: var(--ink); border-color: var(--sub); }
+.e-card.upcoming { opacity: 0.6; }
+.e-tabbar-hint {
+  position: absolute; bottom: 0; left: 0; right: 0; padding: 16px 28px 26px;
+  background: rgba(250, 246, 240, 0.92); backdrop-filter: blur(8px);
+  border-top: 1px solid var(--line); font-size: 14px; font-weight: 600;
+  color: var(--sub); display: flex; justify-content: space-between; align-items: center;
+}
+.e-tabbar-hint b { color: var(--primary); font-weight: 800; }
+/* 覆盖层 */
+.e-overlay { position: absolute; inset: 0; background: rgba(46, 42, 37, 0.55); display: none; z-index: 20; }
+.e-overlay.on { display: flex; }
+.e-stamp-feedback {
+  margin: auto; background: #fff; border-radius: 32px; width: 320px; padding: 44px 32px; text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+}
+.e-stamp-feedback .mark {
+  width: 128px; height: 128px; margin: 0 auto 22px; border-radius: 50%;
+  background: linear-gradient(180deg, #57B27E, var(--ok)); color: #fff;
+  font-size: 62px; font-weight: 900; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 12px 28px rgba(76, 158, 111, 0.4);
+  animation: pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.e-stamp-feedback .msg { font-size: 26px; font-weight: 800; }
+.e-stamp-feedback .sub { font-size: 16px; font-weight: 600; color: var(--sub); margin-top: 12px; line-height: 1.7; }
+.e-stamp-feedback button { margin-top: 26px; }
+.e-sheet {
+  margin-top: auto; background: #fff; border-radius: 30px 30px 0 0; padding: 30px 26px 42px;
+  box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.18);
+}
+.e-sheet h3 { font-size: 24px; font-weight: 800; margin-bottom: 18px; }
+.e-sheet button.opt {
+  width: 100%; height: 82px; margin-bottom: 12px; border: 2px solid var(--line);
+  border-radius: 20px; background: var(--bg); font-size: 24px; font-weight: 800;
+  cursor: pointer; font-family: inherit; color: var(--ink); transition: border-color 200ms, background 200ms;
+}
+.e-sheet button.opt:hover { border-color: var(--primary); background: var(--primary-soft); }
+/* 配对 */
+.e-pair { background: linear-gradient(180deg, #FFF1E0, var(--bg) 60%); }
+.e-pair .pad { padding: 84px 30px 0; text-align: center; flex: 1; }
+.e-pair .brand {
+  display: inline-block; font-size: 34px; font-weight: 900; color: #fff; letter-spacing: 4px;
+  background: linear-gradient(180deg, #F08A4B, var(--primary)); border-radius: 999px; padding: 14px 36px;
+  box-shadow: var(--shadow-btn);
+}
+.e-pair .lead { font-size: 18px; font-weight: 700; color: var(--sub); margin-top: 26px; line-height: 1.7; }
+.e-pair .code-box { display: flex; gap: 10px; justify-content: center; margin: 30px 0 6px; }
+.e-pair .code-box span {
+  width: 52px; height: 68px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-card);
+  font-size: 38px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+  color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.e-pair .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 10px 6px; }
+.e-pair .keys button {
+  height: 76px; border: none; border-radius: 20px; background: #fff; cursor: pointer;
+  font-size: 32px; font-weight: 800; color: var(--ink); font-family: inherit;
+  font-variant-numeric: tabular-nums; box-shadow: var(--shadow-card); transition: transform 120ms, background 120ms;
+}
+.e-pair .keys button:active { transform: scale(0.94); background: var(--primary-soft); }
+
+/* ============================================================
+   家人版
+   ============================================================ */
+.g-statusbar {
+  padding: 46px 22px 14px; background: #fff;
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.g-statusbar .t { font-size: 18px; font-weight: 800; color: var(--ink); }
+.g-statusbar .t span { color: var(--primary); }
+.g-statusbar .live {
+  font-size: 12px; font-weight: 700; color: var(--ok);
+  background: var(--ok-soft); border-radius: 999px; padding: 6px 12px;
+}
+.g-statusbar .live i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 6px; animation: blink 2s infinite; }
+@keyframes blink { 50% { opacity: 0.35; } }
+.g-body { flex: 1; overflow-y: auto; padding: 18px 16px 100px; }
+.g-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.g-head h2 { font-size: 26px; font-weight: 800; }
+.g-head .add { width: auto; padding: 10px 18px; font-size: 14px; }
+.elder-chips { display: flex; gap: 8px; margin-bottom: 14px; }
+.elder-chips button {
+  border: 1.5px solid var(--line); background: #fff; border-radius: 999px;
+  padding: 9px 16px; font-size: 14px; font-weight: 700; color: var(--sub); cursor: pointer;
+  font-family: inherit; transition: all 200ms;
+}
+.elder-chips button.on { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 5px 12px rgba(232, 118, 58, 0.25); }
+.live-banner {
+  display: none; background: var(--ok-soft); color: #2C6E4B; border-radius: 16px;
+  padding: 12px 14px; font-size: 13px; font-weight: 600; margin-bottom: 14px; line-height: 1.6;
+}
+.live-banner.on { display: block; }
+.live-banner b { color: var(--ok); }
+.g-sub { font-size: 12px; line-height: 1.7; color: var(--sub); margin-top: 8px; }
+.g-actions { display: flex; gap: 8px; margin-top: 12px; }
+.g-tabbar {
+  position: absolute; bottom: 0; left: 0; right: 0; display: flex;
+  background: #fff; border-top: 1px solid var(--line); padding: 8px 6px 22px; z-index: 10;
+}
+.g-tabbar button {
+  flex: 1; border: none; background: none; font-size: 12px; font-weight: 700; color: var(--sub);
+  display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
+  font-family: inherit; padding: 6px 0; border-radius: 14px;
+}
+.g-tabbar button b { font-size: 20px; font-weight: 600; line-height: 1; }
+.g-tabbar button.on { color: var(--primary); }
+
+/* 周报 */
+.ring-card { display: flex; gap: 18px; align-items: center; }
+.ring {
+  width: 132px; height: 132px; border-radius: 50%; flex: none;
+  background: conic-gradient(var(--primary) 0deg 240deg, #F0E7D8 240deg 360deg);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: inset 0 0 0 1px rgba(140, 95, 40, 0.06);
+}
+.ring i {
+  width: 100px; height: 100px; border-radius: 50%; background: #fff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; font-style: normal;
+  box-shadow: 0 4px 12px rgba(140, 95, 40, 0.08);
+}
+.ring i b { font-size: 26px; font-weight: 800; color: var(--primary-deep); font-variant-numeric: tabular-nums; }
+.ring i span { font-size: 11px; color: var(--sub); font-weight: 700; }
+.ring-side { flex: 1; }
+.ring-side .big { font-size: 16px; font-weight: 800; margin-bottom: 8px; }
+.trend-chip {
+  display: inline-flex; align-items: center; gap: 6px; background: var(--ok-soft); color: var(--ok);
+  border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 800;
+}
+.trend-chip.down { background: var(--miss-soft); color: var(--miss); }
+.trend-chip .vs { font-weight: 600; color: var(--sub); }
+.week-pager { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 15px; font-weight: 800; }
+.week-pager button { border: none; background: #fff; border-radius: 12px; padding: 7px 14px; cursor: pointer; font-size: 15px; box-shadow: var(--shadow-card); color: var(--ink); font-family: inherit; font-weight: 800; }
+.heatmap { padding: 16px; }
+.heatmap .hm-title { font-size: 13px; font-weight: 800; color: var(--sub); margin-bottom: 12px; }
+.heatmap table { width: 100%; border-collapse: collapse; }
+.heatmap th { font-size: 12px; font-weight: 700; color: var(--sub); padding: 4px 0; }
+.heatmap td { text-align: center; padding: 3px; }
+.heatmap td .cell {
+  width: 36px; height: 36px; margin: 0 auto; border-radius: 12px; background: var(--bg);
+  display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800;
+  color: #CFC7B8; font-variant-numeric: tabular-nums;
+}
+.heatmap td .cell.m1 { background: var(--warn-soft); color: var(--warn); }
+.heatmap td .cell.m2 { background: #F5C08A; color: #8A5210; }
+.heatmap td .cell.m3 { background: var(--miss); color: #fff; }
+.heatmap .rowlab { font-size: 12px; font-weight: 700; color: var(--sub); }
+.insight { display: flex; gap: 10px; align-items: flex-start; }
+.insight .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--primary); margin-top: 7px; flex: none; }
+.insight p { font-size: 14px; line-height: 1.65; font-weight: 600; }
+.insight p b { color: var(--primary-deep); }
+
+/* 消息 */
+.msg { display: flex; gap: 12px; }
+.msg .icon {
+  width: 40px; height: 40px; border-radius: 14px; flex: none; background: var(--primary-soft);
+  display: flex; align-items: center; justify-content: center; font-size: 17px; color: var(--primary);
+}
+.msg .icon.missed { background: var(--miss-soft); color: var(--miss); }
+.msg .body { flex: 1; min-width: 0; }
+.msg .t1 { font-size: 15px; font-weight: 800; }
+.msg .t2 { font-size: 13px; color: var(--sub); margin-top: 3px; line-height: 1.6; }
+.msg .st { font-size: 12px; color: var(--sub); margin-top: 6px; font-weight: 600; }
+.msg .st b.dead { color: var(--miss); }
+
+/* 家庭 */
+.member { display: flex; align-items: center; gap: 12px; }
+.member .avatar {
+  width: 46px; height: 46px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-deep);
+  display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; flex: none;
+}
+.member .info { flex: 1; }
+.member .info b { font-size: 15px; font-weight: 800; }
+.member .info span { display: block; font-size: 12px; color: var(--sub); margin-top: 2px; }
+.pair-code { display: flex; gap: 8px; margin-top: 12px; }
+.pair-code b {
+  width: 42px; height: 54px; border-radius: 14px; background: var(--primary-soft);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 800; color: var(--primary-deep); font-variant-numeric: tabular-nums;
+}
+.disclaimer {
+  background: var(--skip-soft); border-radius: 16px; padding: 14px 16px; margin-top: 16px;
+}
+.disclaimer p { font-size: 12px; line-height: 1.7; color: var(--sub); font-weight: 600; }
+
+/* 向导 */
+.g-overlay { position: absolute; inset: 0; background: rgba(46, 42, 37, 0.5); display: none; z-index: 30; }
+.g-overlay.on { display: flex; }
+.g-wizard {
+  margin: auto; background: var(--bg); width: 360px; height: 700px; border-radius: 32px;
+  overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+}
+.g-wizard .w-head { padding: 22px 22px 12px; background: #fff; border-bottom: 1px solid var(--line); }
+.g-wizard .w-steps { font-size: 12px; font-weight: 800; color: var(--primary); letter-spacing: 1px; }
+.g-wizard .w-title { font-size: 22px; font-weight: 800; margin-top: 4px; }
+.g-wizard .w-body { flex: 1; overflow-y: auto; padding: 18px; }
+.g-wizard .w-foot { padding: 14px 18px 24px; background: #fff; border-top: 1px solid var(--line); display: flex; gap: 10px; }
+.g-wizard .w-foot .btn { flex: 1; padding: 14px 20px; }
+.choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.choice-grid button {
+  height: 120px; border: 2px solid var(--line); background: #fff; border-radius: 24px;
+  font-size: 18px; font-weight: 800; cursor: pointer; font-family: inherit; color: var(--ink);
+  transition: border-color 200ms, background 200ms; box-shadow: var(--shadow-card);
+}
+.choice-grid button:hover { border-color: var(--primary); }
+.choice-grid button small { display: block; font-size: 12px; font-weight: 600; color: var(--sub); margin-top: 8px; }
+.choice-grid button.sel { border-color: var(--primary); background: var(--primary-soft); }
+.result-banner {
+  background: var(--primary-soft); color: var(--primary-deep);
+  font-size: 13px; font-weight: 700; border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; line-height: 1.6;
+}
+/* 相互作用黄卡 */
+.yellow-card { background: var(--warn-soft); border: 2px solid #EFD9AC; border-radius: 20px; padding: 16px 18px; margin-bottom: 14px; }
+.yellow-card.danger { background: var(--miss-soft); border-color: #F0C4BC; }
+.yellow-card .yc-head { font-size: 13px; font-weight: 800; color: var(--warn); }
+.yellow-card.danger .yc-head { color: var(--miss); }
+.yellow-card .yc-rule { font-size: 17px; font-weight: 800; margin-top: 8px; }
+.yellow-card .yc-advice { font-size: 13px; color: var(--sub); margin-top: 6px; line-height: 1.7; font-weight: 600; }
+.w-check { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 12px; }
+.w-check input { margin-top: 3px; accent-color: var(--primary); width: 18px; height: 18px; }
+.w-check label { font-size: 13px; line-height: 1.7; color: var(--ink); font-weight: 600; }
+.w-done { text-align: center; padding: 36px 10px; }
+.w-done .mark {
+  width: 96px; height: 96px; margin: 0 auto 20px; border-radius: 50%;
+  background: linear-gradient(180deg, #57B27E, var(--ok)); color: #fff;
+  font-size: 48px; display: flex; align-items: center; justify-content: center; font-weight: 900;
+  box-shadow: 0 12px 28px rgba(76, 158, 111, 0.4); animation: pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.w-done h3 { font-size: 22px; font-weight: 800; }
+.w-done p { font-size: 14px; color: var(--sub); margin-top: 10px; line-height: 1.7; font-weight: 600; }
+.w-done .stat { display: flex; justify-content: center; gap: 24px; margin-top: 22px; }
+.w-done .stat div {
+  font-size: 12px; font-weight: 700; color: var(--sub); background: #fff;
+  border-radius: 16px; padding: 12px 18px; box-shadow: var(--shadow-card);
+}
+.w-done .stat b { display: block; font-size: 24px; color: var(--primary-deep); font-variant-numeric: tabular-nums; margin-bottom: 2px; }
+.w-loading { text-align: center; padding: 76px 8px; }
+.w-loading .orb {
+  width: 84px; height: 84px; margin: 0 auto 24px; border-radius: 50%;
+  background: linear-gradient(180deg, #F08A4B, var(--primary));
+  animation: pulse 1.4s ease-in-out infinite;
+  box-shadow: var(--shadow-btn);
+}
+@keyframes pulse { 50% { transform: scale(0.88); opacity: 0.75; } }
+.w-loading .phrase { font-size: 20px; font-weight: 800; }
+.w-loading .sub { font-size: 13px; font-weight: 600; color: var(--sub); margin-top: 12px; line-height: 1.7; }
+/* 弹层 */
+.g-sheet { margin-top: auto; background: #fff; border-radius: 28px 28px 0 0; padding: 24px 22px 36px; box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.16); }
+.g-sheet h3 { font-size: 19px; font-weight: 800; margin-bottom: 6px; }
+.g-sheet .desc { font-size: 13px; color: var(--sub); margin-bottom: 16px; line-height: 1.7; font-weight: 600; }
+.g-sheet .btn { margin-top: 10px; }
+@media (max-width: 900px) { .stage { flex-direction: column; align-items: center; } }
+</style>
+</head>
+<body>
+
+<header class="toolbar">
+  <h1>按时 · 交互原型</h1>
+  <span class="note">暖光风格 · 手机 App 形态 × 网页承载 · 点按可切换屏幕</span>
+  <div class="switch">
+    <button onclick="showApp('elder')" id="sw-elder">长辈版</button>
+    <button onclick="showApp('guardian')" id="sw-guardian">家人版</button>
+    <button onclick="showApp('both')" id="sw-both" class="on">两部并排</button>
+  </div>
+</header>
+
+<main class="stage">
+
+  <!-- ==================== 长辈版 ==================== -->
+  <div class="phone-wrap" id="wrap-elder">
+    <div class="phone-label">长辈版 · 超大字号 · 一屏一事</div>
+    <div class="phone">
+      <div class="screens e-app">
+
+        <!-- E0 配对 -->
+        <section class="screen e-pair" id="e-pair">
+          <div class="pad">
+            <div class="brand">按时</div>
+            <div class="lead">请输入家人告诉你的<br>6 位配对码</div>
+            <div class="code-box">
+              <span id="pc1"></span><span id="pc2"></span><span id="pc3"></span>
+              <span id="pc4"></span><span id="pc5"></span><span id="pc6"></span>
+            </div>
+            <div class="keys" id="ekeys"></div>
+          </div>
+        </section>
+
+        <!-- E1 今日服药 -->
+        <section class="screen e-today" id="e-today">
+          <div class="e-statusbar">
+            <div class="clock" id="e-clock">12:36</div>
+            <div class="date">11月29日 · 周六</div>
+          </div>
+          <div class="e-header">
+            <div class="who">王秀兰<small>今天还有 3 次药</small></div>
+            <div class="e-progress"><i style="width:25%"></i></div>
+            <div class="e-progress-text">已服 1 / 共 4</div>
+          </div>
+          <div class="e-list">
+
+            <div class="e-card done">
+              <span class="timebadge">08:00</span>
+              <span class="mark">✓</span>
+              <div class="slot">早餐后</div>
+              <div class="name">苯磺酸氨氯地平片</div>
+              <div class="dose">1 片（5mg）</div>
+            </div>
+
+            <div class="e-card" id="e-card-noon">
+              <span class="timebadge">12:30</span>
+              <div class="slot">午餐后</div>
+              <div class="name">二甲双胍片</div>
+              <div class="dose">1 片（0.5g）</div>
+              <div class="policy">漏了 240 分钟内可补服</div>
+              <button class="e-take" onclick="stampTaken()">已 服 用</button>
+              <button class="e-skip" onclick="openSheet('e-skip-sheet')">这顿先不吃，跳过</button>
+            </div>
+
+            <div class="e-card upcoming">
+              <span class="timebadge">18:00</span>
+              <div class="slot">晚餐后</div>
+              <div class="name">阿托伐他汀钙片</div>
+              <div class="dose">1 片（20mg）</div>
+              <div class="policy">漏了 240 分钟内可补服</div>
+              <button class="e-take">已 服 用</button>
+            </div>
+
+            <div class="e-card upcoming">
+              <span class="timebadge">21:30</span>
+              <div class="slot">睡前</div>
+              <div class="name">利伐沙班片</div>
+              <div class="dose">1 片（15mg）</div>
+              <div class="policy">是否补服请咨询医生</div>
+              <button class="e-take">已 服 用</button>
+            </div>
+
+            <div class="e-card missed">
+              <span class="timebadge">昨天</span>
+              <span class="mark2">!</span>
+              <div class="slot">午餐后 12:30</div>
+              <div class="name">二甲双胍片</div>
+              <div class="dose">1 片（0.5g）</div>
+              <div class="policy">已超过补服窗口，漏了就跳过这顿</div>
+            </div>
+
+          </div>
+          <div class="e-tabbar-hint"><span>家人能实时看到你的记录</span><b>按时 · 长辈版</b></div>
+
+          <!-- 盖章反馈层 -->
+          <div class="e-overlay" id="e-stamp">
+            <div class="e-stamp-feedback">
+              <div class="mark">✓</div>
+              <div class="msg">12:30 的药已服用</div>
+              <div class="sub">已经告诉家人啦<br>漏了的话，16:30 前还能补服</div>
+              <button class="btn" onclick="closeStamp()">好 的</button>
+            </div>
+          </div>
+
+          <!-- 跳过原因弹层 -->
+          <div class="e-overlay" id="e-skip-sheet">
+            <div class="e-sheet">
+              <h3>为什么这顿先不吃？</h3>
+              <button class="opt" onclick="closeSheet('e-skip-sheet')">没胃口</button>
+              <button class="opt" onclick="closeSheet('e-skip-sheet')">身体不舒服</button>
+              <button class="opt" onclick="closeSheet('e-skip-sheet')">其他原因</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 家人版 ==================== -->
+  <div class="phone-wrap" id="wrap-guardian">
+    <div class="phone-label">家人版 · 掌上照护台</div>
+    <div class="phone">
+      <div class="screens g-app">
+
+        <!-- G0 登录 -->
+        <section class="screen" id="g-login">
+          <div class="g-statusbar"><span class="t">按时 · <span>家人版</span></span><span class="live">登录</span></div>
+          <div class="g-body" style="padding-top:64px">
+            <div style="text-align:center;padding:40px 0 48px">
+              <div style="display:inline-block;font-size:30px;font-weight:900;color:#fff;letter-spacing:4px;background:linear-gradient(180deg,#F08A4B,var(--primary));border-radius:999px;padding:14px 40px;box-shadow:var(--shadow-btn)">按时</div>
+              <div style="font-size:14px;font-weight:600;color:var(--sub);margin-top:18px">长辈的药，全家都放心</div>
+            </div>
+            <div class="card">
+              <div class="g-field"><label>账号</label><div class="val"><input value="138****6721"></div></div>
+              <div class="g-field"><label>密码</label><div class="val"><input type="password" value="········"></div></div>
+              <button class="btn" style="margin-top:6px" onclick="showGuardian('g-today')">登 录</button>
+              <div style="text-align:center;margin-top:18px"><button class="ulink" onclick="showGuardian('g-today')">没有账号？注册</button></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- G1 今日 -->
+        <section class="screen" id="g-today">
+          <div class="g-statusbar"><span class="t">按时 · <span>家人版</span></span><span class="live"><i></i>实时同步</span></div>
+          <div class="g-body">
+            <div class="g-head">
+              <h2>今日</h2>
+              <button class="btn small" onclick="wizardGoto('w1')">＋ 给长辈建档</button>
+            </div>
+            <div class="elder-chips">
+              <button class="on">王秀兰 · 妈妈</button>
+              <button>王建国 · 爸爸</button>
+            </div>
+            <div class="live-banner on"><b>刚刚</b> — 系统「昨天午餐的二甲双胍」已记为漏服，已通知 2 位家庭成员</div>
+
+            <div class="card">
+              <div class="row1"><span style="font-size:16px;font-weight:800">08:00 · 早餐后</span><span class="badge taken">已服用 07:42</span></div>
+              <div class="g-sub" style="margin-top:4px">苯磺酸氨氯地平片 · 1 片（5mg）</div>
+            </div>
+            <div class="card">
+              <div class="row1"><span style="font-size:16px;font-weight:800">12:30 · 午餐后</span><span class="badge pending">待服用</span></div>
+              <div class="g-sub" style="margin-top:4px">二甲双胍片 · 1 片（0.5g）</div>
+              <div class="g-sub">14:30 前未确认将再次提醒</div>
+            </div>
+            <div class="card">
+              <div class="row1"><span style="font-size:16px;font-weight:800">18:00 · 晚餐后</span><span class="badge pending">待服用</span></div>
+              <div class="g-sub" style="margin-top:4px">阿托伐他汀钙片 · 1 片（20mg）</div>
+            </div>
+            <div class="card">
+              <div class="row1"><span style="font-size:16px;font-weight:800">21:30 · 睡前</span><span class="badge pending">待服用</span></div>
+              <div class="g-sub" style="margin-top:4px">利伐沙班片 · 1 片（15mg）· 是否补服请咨询医生</div>
+            </div>
+            <div class="card" style="background:var(--miss-soft)">
+              <div class="row1"><span style="font-size:16px;font-weight:800">昨天 12:30 · 午餐后</span><span class="badge missed">已漏服</span></div>
+              <div class="g-sub" style="margin-top:4px">二甲双胍片 · 1 片（0.5g）</div>
+              <div class="g-sub">T+30min 已再催 · T+2h 已升级通知家人 · 状态由系统记录，不可人工改写</div>
+            </div>
+          </div>
+          <nav class="g-tabbar">
+            <button class="on" onclick="showGuardian('g-today')"><b>☀</b>今日</button>
+            <button onclick="showGuardian('g-report')"><b>▦</b>周报</button>
+            <button onclick="showGuardian('g-cabinet')"><b>▣</b>药箱</button>
+            <button onclick="showGuardian('g-messages')"><b>✉</b>消息</button>
+            <button onclick="showGuardian('g-family')"><b>家</b>家庭</button>
+          </nav>
+        </section>
+
+        <!-- G2 周报 -->
+        <section class="screen" id="g-report">
+          <div class="g-statusbar"><span class="t">按时 · <span>家人版</span></span><span class="live"><i></i>实时同步</span></div>
+          <div class="g-body">
+            <div class="g-head"><h2>周报</h2></div>
+            <div class="week-pager">
+              <button>‹</button>
+              <span>11月23日 – 11月29日</span>
+              <button>›</button>
+            </div>
+            <div class="card ring-card">
+              <div class="ring"><i><b>66.7%</b><span>本周依从率</span></i></div>
+              <div class="ring-side">
+                <div class="big">王秀兰 · 妈妈</div>
+                <div class="trend-chip"><span>↑</span> 比上周 +16.7% <span class="vs">上周 50%</span></div>
+                <div class="g-sub" style="margin-top:10px">已结算 6 次 · 服用 4 · 跳过 1 · 漏服 1<br>待服与已取消不计入依从率</div>
+              </div>
+            </div>
+            <div class="card heatmap">
+              <div class="hm-title">漏服分布 · 每周 × 每时段（数字为漏服次数）</div>
+              <table>
+                <tr><th></th><th>早</th><th>午</th><th>晚</th><th>睡前</th></tr>
+                <tr><td class="rowlab">周一</td><td><span class="cell">·</span></td><td><span class="cell">·</span></td><td><span class="cell">·</span></td><td><span class="cell">·</span></td></tr>
+                <tr><td class="rowlab">周二</td><td><span class="cell">·</span></td><td><span class="cell">·</span></td><td><span class="cell">·</span></td><td><span class="cell">·</span></td></tr>
+                <tr><td class="rowlab">周三</td><td><span class="cell">·</span></td><td><span class="cell">·</span></td><td><span class="cell m1">1</span></td><td><span class="cell">·</span></td></tr>
+                <tr><td class="rowlab">周四</td><td><span class="cell">·</span></td><td><span class="cell">·</span></td><td><span class="cell">·</span></td><td><span class="cell">·</span></td></tr>
+                <tr><td class="rowlab">周五</td><td><span class="cell">·</span></td><td><span class="cell">·</span></td><td><span class="cell">·</span></td><td><span class="cell">·</span></td></tr>
+                <tr><td class="rowlab">周六</td><td><span class="cell">·</span></td><td><span class="cell">·</span></td><td><span class="cell">·</span></td><td><span class="cell">·</span></td></tr>
+                <tr><td class="rowlab">周日</td><td><span class="cell">·</span></td><td><span class="cell">·</span></td><td><span class="cell">·</span></td><td><span class="cell">·</span></td></tr>
+              </table>
+            </div>
+            <div class="card insight"><span class="dot"></span><p>本周漏服 <b>1</b> 次，请留意</p></div>
+            <div class="card insight"><span class="dot"></span><p>本周主动跳过 <b>1</b> 次，请留意长辈身体状况</p></div>
+            <div class="card insight"><span class="dot"></span><p>依从率比上周上升 <b>16.7%</b>，继续保持</p></div>
+          </div>
+          <nav class="g-tabbar">
+            <button onclick="showGuardian('g-today')"><b>☀</b>今日</button>
+            <button class="on" onclick="showGuardian('g-report')"><b>▦</b>周报</button>
+            <button onclick="showGuardian('g-cabinet')"><b>▣</b>药箱</button>
+            <button onclick="showGuardian('g-messages')"><b>✉</b>消息</button>
+            <button onclick="showGuardian('g-family')"><b>家</b>家庭</button>
+          </nav>
+        </section>
+
+        <!-- G3 药箱 -->
+        <section class="screen" id="g-cabinet">
+          <div class="g-statusbar"><span class="t">按时 · <span>家人版</span></span><span class="live"><i></i>实时同步</span></div>
+          <div class="g-body">
+            <div class="g-head"><h2>药箱 · 王秀兰</h2><button class="btn small" onclick="wizardGoto('w1')">＋ 建档</button></div>
+
+            <div class="g-sub" style="margin:0 2px 10px;font-weight:800">在服（2）</div>
+            <div class="card">
+              <div class="row1">
+                <span style="font-size:17px;font-weight:800">苯磺酸氨氯地平片</span><span class="badge taken">在服</span>
+              </div>
+              <div class="g-sub" style="margin-top:4px">5mg×14片/盒 · 拍照建档</div>
+              <div class="g-sub">每天 08:00 早餐后 · 漏了 240 分钟内可补服<br>方案 v1 · 已展开至 12月12日</div>
+              <div class="g-actions">
+                <button class="btn ghost small" onclick="openSheet('g-change')">变更方案</button>
+                <button class="btn ghost-gray small" onclick="openSheet('g-stop')">停药</button>
+              </div>
+            </div>
+            <div class="card">
+              <div class="row1">
+                <span style="font-size:17px;font-weight:800">二甲双胍片</span><span class="badge taken">在服</span>
+              </div>
+              <div class="g-sub" style="margin-top:4px">0.5g×20片/盒 · 手动建档</div>
+              <div class="g-sub">每天 12:30 午餐后 · 漏了 240 分钟内可补服<br>方案 v3 · 11月28日 由 08:00 变更至 12:30</div>
+              <div class="g-actions">
+                <button class="btn ghost small" onclick="openSheet('g-change')">变更方案</button>
+                <button class="btn ghost-gray small" onclick="openSheet('g-stop')">停药</button>
+              </div>
+            </div>
+
+            <div class="g-sub" style="margin:18px 2px 10px;font-weight:800">已停用（1）</div>
+            <div class="card" style="background:var(--skip-soft);box-shadow:none">
+              <div class="row1">
+                <span style="font-size:17px;font-weight:800;color:var(--skip)">布洛芬缓释胶囊</span><span class="badge skipped">已停用</span>
+              </div>
+              <div class="g-sub" style="margin-top:4px">0.3g×20粒 · 手动建档</div>
+              <div class="g-sub">11月20日 停药 · 原因：医生调整用药 · 14 条待服记录已取消并留痕</div>
+            </div>
+          </div>
+          <nav class="g-tabbar">
+            <button onclick="showGuardian('g-today')"><b>☀</b>今日</button>
+            <button onclick="showGuardian('g-report')"><b>▦</b>周报</button>
+            <button class="on" onclick="showGuardian('g-cabinet')"><b>▣</b>药箱</button>
+            <button onclick="showGuardian('g-messages')"><b>✉</b>消息</button>
+            <button onclick="showGuardian('g-family')"><b>家</b>家庭</button>
+          </nav>
+
+          <!-- 变更方案弹层 -->
+          <div class="g-overlay" id="g-change">
+            <div class="g-sheet">
+              <h3>变更方案 · 苯磺酸氨氯地平片</h3>
+              <div class="desc">变更后生成新版本（当前 v1 → v2），旧版本的待服记录会取消并留痕，新版本从今天起重新展开 14 天。</div>
+              <div class="g-field"><label>服药时间</label>
+                <div class="seg">
+                  <button>07:30 早餐后</button>
+                  <button class="sel">08:00 早餐后</button>
+                  <button>12:00 午餐后</button>
+                  <button>18:00 晚餐后</button>
+                  <button>21:30 睡前</button>
+                </div>
+              </div>
+              <div class="g-field"><label>变更原因</label><div class="val"><input value="医生说改到饭后半小时"></div></div>
+              <button class="btn" onclick="closeSheet('g-change');toastChange()">确认变更（生成 v2）</button>
+              <button class="btn ghost-gray" onclick="closeSheet('g-change')">取消</button>
+            </div>
+          </div>
+
+          <!-- 停药弹层 -->
+          <div class="g-overlay" id="g-stop">
+            <div class="g-sheet">
+              <h3>停药 · 苯磺酸氨氯地平片</h3>
+              <div class="desc">停药后方案立即失效，未来的待服记录将全部取消并留痕；历史记录永不改动。</div>
+              <div class="g-field"><label>停药原因（必填）</label><div class="val"><input id="stop-reason" oninput="stopReasonInput()" value=""></div></div>
+              <button class="btn danger" id="stop-btn" disabled onclick="closeSheet('g-stop')">确认停药</button>
+              <button class="btn ghost-gray" onclick="closeSheet('g-stop')">取消</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- G4 消息 -->
+        <section class="screen" id="g-messages">
+          <div class="g-statusbar"><span class="t">按时 · <span>家人版</span></span><span class="live"><i></i>实时同步</span></div>
+          <div class="g-body">
+            <div class="g-head"><h2>消息</h2></div>
+            <div class="card msg">
+              <div class="icon missed">!</div>
+              <div class="body">
+                <div class="t1">已记为漏服，请注意观察老人状态</div>
+                <div class="t2">王秀兰 · 昨天 12:30 二甲双胍片（午餐后）</div>
+                <div class="st">站内信 · 已送达 · 昨天 14:30</div>
+              </div>
+            </div>
+            <div class="card msg">
+              <div class="icon">✓</div>
+              <div class="body">
+                <div class="t1">到点啦，记得吃药</div>
+                <div class="t2">王秀兰 · 今天 08:00 苯磺酸氨氯地平片（早餐后）</div>
+                <div class="st">站内信 · 已送达 · 今天 08:00</div>
+              </div>
+            </div>
+            <div class="card msg">
+              <div class="icon">✉</div>
+              <div class="body">
+                <div class="t1">服药超时未确认，家人请关注</div>
+                <div class="t2">王秀兰 · 昨天 14:30 二甲双胍片 · 短信已发至 137****2211</div>
+                <div class="st">短信（模拟） · <b class="dead">投递失败 · 已重试 5 次</b></div>
+                <div class="g-actions"><button class="ulink" onclick="toastResend()">人工重发</button></div>
+              </div>
+            </div>
+            <div class="card msg">
+              <div class="icon">✓</div>
+              <div class="body">
+                <div class="t1">配伍警示已确认</div>
+                <div class="t2">新建「氨氯地平」与在服「辛伐他汀」存在相互作用（肌病风险），确认后建档</div>
+                <div class="st">站内信 · 已送达 · 11月26日</div>
+              </div>
+            </div>
+            <div class="card msg">
+              <div class="icon">✓</div>
+              <div class="body">
+                <div class="t1">长辈主动跳过了本次服药</div>
+                <div class="t2">王秀兰 · 今天 12:30 二甲双胍片 · 原因：没胃口</div>
+                <div class="st">站内信 · 已送达 · 刚刚</div>
+              </div>
+            </div>
+          </div>
+          <nav class="g-tabbar">
+            <button onclick="showGuardian('g-today')"><b>☀</b>今日</button>
+            <button onclick="showGuardian('g-report')"><b>▦</b>周报</button>
+            <button onclick="showGuardian('g-cabinet')"><b>▣</b>药箱</button>
+            <button class="on" onclick="showGuardian('g-messages')"><b>✉</b>消息</button>
+            <button onclick="showGuardian('g-family')"><b>家</b>家庭</button>
+          </nav>
+        </section>
+
+        <!-- G5 家庭 -->
+        <section class="screen" id="g-family">
+          <div class="g-statusbar"><span class="t">按时 · <span>家人版</span></span><span class="live"><i></i>实时同步</span></div>
+          <div class="g-body">
+            <div class="g-head"><h2>家庭</h2></div>
+
+            <div class="card">
+              <div class="row1"><span style="font-size:17px;font-weight:800">王秀兰 · 妈妈</span><span class="badge taken">档案</span></div>
+              <div class="g-sub" style="margin-top:4px">1948年3月 · 74 岁</div>
+              <div class="g-sub">饭点时钟：早餐 07:30 · 午餐 12:00 · 晚餐 18:30 · 睡前 22:00<br>改饭点只影响之后新展开的服药计划，已生成的记录不变</div>
+              <div class="g-actions"><button class="btn ghost small" onclick="openSheet('g-meal')">修改饭点时钟</button></div>
+            </div>
+
+            <div class="card">
+              <div class="row1"><span style="font-size:17px;font-weight:800">长辈平板配对码</span><span class="badge pending">10:24 后刷新</span></div>
+              <div class="g-sub" style="margin-top:4px">长辈在平板上输入这 6 位码即可登录自己的服药卡，无需注册账号</div>
+              <div class="pair-code"><b>4</b><b>7</b><b>2</b><b>9</b><b>6</b><b>0</b></div>
+            </div>
+
+            <div class="g-sub" style="margin:6px 2px 10px;font-weight:800">家庭成员（2）</div>
+            <div class="card member">
+              <div class="avatar">我</div>
+              <div class="info"><b>陈晓（我）</b><span>138****6721</span></div>
+              <span class="badge taken">创建者</span>
+            </div>
+            <div class="card member">
+              <div class="avatar">弟</div>
+              <div class="info"><b>陈阳</b><span>137****2211</span></div>
+              <span class="badge pending">家人</span>
+              <button class="ulink" onclick="openSheet('g-remove')" style="color:var(--miss)">移除</button>
+            </div>
+            <button class="btn ghost" style="margin-top:2px" onclick="openSheet('g-invite')">＋ 邀请家人（输入手机号）</button>
+
+            <div class="disclaimer">
+              <p>「按时」是服药提醒与家庭协同工具，不构成医疗建议。补服策略来自预设规则，用药请遵医嘱。</p>
+            </div>
+          </div>
+          <nav class="g-tabbar">
+            <button onclick="showGuardian('g-today')"><b>☀</b>今日</button>
+            <button onclick="showGuardian('g-report')"><b>▦</b>周报</button>
+            <button onclick="showGuardian('g-cabinet')"><b>▣</b>药箱</button>
+            <button onclick="showGuardian('g-messages')"><b>✉</b>消息</button>
+            <button class="on" onclick="showGuardian('g-family')"><b>家</b>家庭</button>
+          </nav>
+
+          <!-- 邀请弹层 -->
+          <div class="g-overlay" id="g-invite">
+            <div class="g-sheet">
+              <h3>邀请家人</h3>
+              <div class="desc">对方需已注册「按时」账号；邀请后即可查看服药动态并接收漏服通知。</div>
+              <div class="g-field"><label>手机号</label><div class="val"><input value="13700002222"></div></div>
+              <button class="btn" onclick="closeSheet('g-invite')">发送邀请</button>
+              <button class="btn ghost-gray" onclick="closeSheet('g-invite')">取消</button>
+            </div>
+          </div>
+
+          <!-- 移除弹层 -->
+          <div class="g-overlay" id="g-remove">
+            <div class="g-sheet">
+              <h3>移除家庭成员</h3>
+              <div class="desc">移除后陈阳将不再收到漏服通知，也无法查看王秀兰的服药记录。</div>
+              <button class="btn danger" onclick="closeSheet('g-remove')">确认移除</button>
+              <button class="btn ghost-gray" onclick="closeSheet('g-remove')">取消</button>
+            </div>
+          </div>
+
+          <!-- 修改饭点弹层 -->
+          <div class="g-overlay" id="g-meal">
+            <div class="g-sheet">
+              <h3>修改饭点时钟</h3>
+              <div class="desc">药卡的「早餐后 30 分钟」等时间都跟着饭点走。改饭点只影响之后新展开的计划。</div>
+              <div class="g-field"><label>早餐</label><div class="val"><input value="07:30"></div></div>
+              <div class="g-field"><label>午餐</label><div class="val"><input value="12:00"></div></div>
+              <div class="g-field"><label>晚餐</label><div class="val"><input value="18:30"></div></div>
+              <button class="btn" onclick="closeSheet('g-meal')">保存</button>
+              <button class="btn ghost-gray" onclick="closeSheet('g-meal')">取消</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ==================== 建档向导 ==================== -->
+<div class="phone-wrap" id="wrap-wizard" style="display:none">
+  <div class="phone-label">建档向导（从「家人版」＋建档进入）</div>
+  <div class="phone">
+    <div class="screens g-app">
+      <section class="screen" style="display:flex">
+        <div class="g-statusbar"><span class="t">按时 · <span>家人版</span></span><span class="live">建档</span></div>
+        <div class="g-overlay on" style="background:none;position:relative">
+          <div class="g-wizard" style="margin:16px auto;flex:1">
+
+            <!-- W1 方式选择 -->
+            <div id="w1" class="w-step">
+              <div class="w-head"><div class="w-steps">STEP 1 / 4</div><div class="w-title">给谁建档？</div></div>
+              <div class="w-body">
+                <div class="g-field"><label>长辈</label><div class="val">王秀兰 · 妈妈</div></div>
+                <div class="choice-grid">
+                  <button class="sel" onclick="wizardGoto('w-load')">📷 拍药盒<br><small>AI 识别生成草稿，你来确认</small></button>
+                  <button onclick="wizardGoto('w2')">✎ 手动填写<br><small>直接录入药品信息</small></button>
+                </div>
+                <div class="g-sub" style="margin-top:16px">拍照识别只是草稿：药品名、规格、吃法都可以改，确认后才算建档。</div>
+              </div>
+              <div class="w-foot"><button class="btn" onclick="wizardGoto('w-load')">下一步</button></div>
+            </div>
+
+            <!-- W-load 解析中（加载态） -->
+            <div id="w-load" class="w-step" style="display:none">
+              <div class="w-head"><div class="w-steps">STEP 2 / 4</div><div class="w-title">正在解析药盒照片</div></div>
+              <div class="w-body">
+                <div class="w-loading">
+                  <div class="orb"></div>
+                  <div class="phrase">识别中，大约需要几秒钟……</div>
+                  <div class="sub">解析失败会转入手动填写，不会丢失进度</div>
+                </div>
+              </div>
+              <div class="w-foot"><button class="btn ghost-gray" onclick="wizardGoto('w1')">取消</button></div>
+            </div>
+
+            <!-- W2 草稿确认 -->
+            <div id="w2" class="w-step" style="display:none">
+              <div class="w-head"><div class="w-steps">STEP 2 / 4 · AI 草稿，请核对</div><div class="w-title">识别结果对吗？</div></div>
+              <div class="w-body">
+                <div class="result-banner">📷 照片解析完成 · 苯磺酸氨氯地平片，请逐项核对后再提交</div>
+                <div class="g-field"><label>药品名 <span style="color:var(--primary)">AI 草稿</span></label><div class="val"><input value="苯磺酸氨氯地平片"></div></div>
+                <div class="g-field"><label>规格</label><div class="val"><input value="5mg×14片/盒"></div></div>
+                <div class="g-field"><label>怎么吃 · 频次</label>
+                  <div class="seg"><button class="sel">每天一次</button><button>隔天一次</button><button>每周固定几天</button><button>仅某一天</button></div>
+                </div>
+                <div class="g-field"><label>什么时间</label>
+                  <div class="seg"><button class="sel">早餐后 30 分钟</button><button>午餐后</button><button>晚餐后</button><button>睡前</button><button>固定时刻</button></div>
+                </div>
+                <div class="g-field"><label>剂量展示文本</label><div class="val"><input value="1 片（5mg）"></div></div>
+                <div class="g-field"><label>漏服了怎么办</label>
+                  <div class="seg"><button class="sel">窗口内补服（240 分钟）</button><button>漏了就跳过</button><button>先问医生再决定</button></div>
+                </div>
+                <div class="g-sub">这些选择来自预设规则，不会自动生成医疗建议。</div>
+              </div>
+              <div class="w-foot"><button class="btn ghost-gray" onclick="wizardGoto('w1')">上一步</button><button class="btn" onclick="wizardGoto('w3')">提交建档</button></div>
+            </div>
+
+            <!-- W3 黄卡 -->
+            <div id="w3" class="w-step" style="display:none">
+              <div class="w-head"><div class="w-steps">STEP 3 / 4 · 配伍提示</div><div class="w-title">发现 1 条需要注意的相互作用</div></div>
+              <div class="w-body">
+                <div class="yellow-card">
+                  <div class="yc-head">⚠ 相互作用 · 需注意</div>
+                  <div class="yc-rule">氨氯地平 × 辛伐他汀（在服）</div>
+                  <div class="yc-advice">辛伐他汀日剂量不应超过 20mg，注意肌肉酸痛等不适。</div>
+                </div>
+                <div class="g-sub">以上提示来自手写规则库的演示数据，不构成医疗建议；是否继续建档由你和医生决定。</div>
+                <div class="w-check"><input type="checkbox" checked id="ck1"><label for="ck1">我已知晓这条提示，仍要继续建档（将记录到家庭消息中心留痕）</label></div>
+                <div class="g-field"><label>漏服了怎么办</label>
+                  <div class="seg"><button class="sel">窗口内补服（240 分钟）</button><button>漏了就跳过</button></div>
+                </div>
+              </div>
+              <div class="w-foot"><button class="btn ghost-gray" onclick="wizardGoto('w2')">返回修改</button><button class="btn" onclick="wizardGoto('w4')">仍要建档</button></div>
+            </div>
+
+            <!-- W4 成功 -->
+            <div id="w4" class="w-step" style="display:none">
+              <div class="w-head"><div class="w-steps">STEP 4 / 4</div><div class="w-title">建档完成</div></div>
+              <div class="w-body">
+                <div class="w-done">
+                  <div class="mark">✓</div>
+                  <h3>苯磺酸氨氯地平片 已生效</h3>
+                  <p>每天 08:00 早餐后 · 漏了 240 分钟内可补服</p>
+                  <div class="stat">
+                    <div><b>1</b>药品</div>
+                    <div><b>v1</b>方案版本</div>
+                    <div><b>14 天</b>已展开</div>
+                  </div>
+                  <div class="g-sub" style="margin-top:18px">长辈的服药卡和家人的今日页会立即出现这条药。之后在「药箱」里可以变更或停药。</div>
+                </div>
+              </div>
+              <div class="w-foot"><button class="btn" onclick="wizardGoto('w1')">再建一颗</button></div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- 变更结果提示 -->
+<div id="toast" style="position:fixed;left:50%;bottom:36px;transform:translateX(-50%);background:#fff;color:var(--ink);padding:14px 22px;border-radius:16px;font-size:13px;font-weight:700;display:none;z-index:99;max-width:420px;box-shadow:0 16px 40px rgba(0,0,0,0.3)"></div>
+
+<script>
+function showApp(mode) {
+  const we = document.getElementById('wrap-elder');
+  const wg = document.getElementById('wrap-guardian');
+  const ww = document.getElementById('wrap-wizard');
+  const set = (id, on) => document.getElementById(id).classList.toggle('on', on);
+  we.style.display = wg.style.display = ww.style.display = 'none';
+  set('sw-elder', false); set('sw-guardian', false); set('sw-both', false);
+  if (mode === 'elder') { we.style.display = 'flex'; set('sw-elder', true); }
+  else if (mode === 'guardian') { wg.style.display = 'flex'; set('sw-guardian', true); }
+  else { we.style.display = 'flex'; wg.style.display = 'flex'; ww.style.display = 'flex'; set('sw-both', true); }
+}
+
+function showGuardian(id) {
+  document.querySelectorAll('#wrap-guardian .screen').forEach(s => s.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  document.querySelectorAll('#wrap-guardian .g-tabbar button').forEach(b => {
+    const target = b.getAttribute('onclick');
+    b.classList.toggle('on', target && target.includes("'" + id + "'"));
+  });
+}
+
+function wizardGoto(id) {
+  document.querySelectorAll('#wrap-wizard .w-step').forEach(s => s.style.display = 'none');
+  document.getElementById(id).style.display = 'block';
+  const order = { w1: 'STEP 1 / 4', w2: 'STEP 2 / 4 · AI 草稿，请核对', w3: 'STEP 3 / 4 · 配伍提示', w4: 'STEP 4 / 4' };
+  const head = document.getElementById(id).querySelector('.w-steps');
+  if (head && order[id]) head.textContent = order[id];
+  if (id === 'w-load') setTimeout(() => { if (document.getElementById('w-load').style.display === 'block') wizardGoto('w2'); }, 1200);
+}
+
+function openSheet(id) { document.getElementById(id).classList.add('on'); }
+function closeSheet(id) { document.getElementById(id).classList.remove('on'); }
+function stampTaken() {
+  document.getElementById('e-stamp').classList.add('on');
+  const card = document.getElementById('e-card-noon');
+  card.classList.add('done');
+  card.querySelector('.e-take').style.display = 'none';
+  card.querySelector('.e-skip').style.display = 'none';
+  if (!card.querySelector('.mark')) {
+    const s = document.createElement('span');
+    s.className = 'mark'; s.textContent = '✓';
+    card.appendChild(s);
+  }
+}
+function closeStamp() { document.getElementById('e-stamp').classList.remove('on'); }
+function stopReasonInput() {
+  const v = document.getElementById('stop-reason').value.trim();
+  document.getElementById('stop-btn').disabled = v.length === 0;
+}
+
+// 配对码键盘
+(function () {
+  const keys = '1234567890';
+  const box = document.getElementById('ekeys');
+  let idx = 0;
+  const cells = [1,2,3,4,5,6].map(i => document.getElementById('pc' + i));
+  keys.split('').forEach(k => {
+    const b = document.createElement('button');
+    b.textContent = k;
+    b.onclick = () => { if (idx < 6) { cells[idx].textContent = k; idx++; }
+      if (idx === 6) setTimeout(() => { showGuardian('g-today'); document.getElementById('e-today').classList.add('on'); document.getElementById('e-pair').classList.remove('on'); }, 300); };
+    box.appendChild(b);
+  });
+})();
+
+function toast(text) {
+  const t = document.getElementById('toast');
+  t.textContent = text; t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 2400);
+}
+function toastChange() { toast('方案已变更：v2 生成，旧的 14 条待服已取消并留痕，新的 14 天已展开'); }
+function toastResend() { toast('已用新编号重发（原死信记录保留）'); }
+
+// 默认显示
+document.getElementById('e-today').classList.add('on');
+document.getElementById('g-today').classList.add('on');
+wizardGoto('w1');
+</script>
+</body>
+</html>
