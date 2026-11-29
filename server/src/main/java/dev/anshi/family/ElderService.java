@@ -124,6 +124,20 @@ public class ElderService {
         return invitee.getId();
     }
 
+    /** OWNER 移除家庭成员（OWNER 本身不可移除，档案归属稳定）。 */
+    public void removeMember(Long elderId, Long memberUserId) {
+        FamilyMemberPO member = familyMemberMapper.selectOne(new LambdaQueryWrapper<FamilyMemberPO>()
+                .eq(FamilyMemberPO::getElderId, elderId)
+                .eq(FamilyMemberPO::getUserId, memberUserId));
+        if (member == null) {
+            throw new BizException(ErrorCode.NOT_FOUND);
+        }
+        if ("OWNER".equals(member.getRole())) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "档案创建者不可被移除");
+        }
+        familyMemberMapper.deleteById(member.getId());
+    }
+
     public String roleOf(Long userId, Long elderId) {
         FamilyMemberPO member = familyMemberMapper.selectOne(new LambdaQueryWrapper<FamilyMemberPO>()
                 .eq(FamilyMemberPO::getElderId, elderId)

@@ -159,6 +159,62 @@ class ElderApiTests {
     }
 
     @Test
+    void onlyOwnerCanInviteAndRemoveMembers() throws Exception {
+        String resp = mockMvc.perform(post("/api/elders").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"奶奶\"}"))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        long elderId = readLong(resp, "$.data.elderId");
+
+        // OWNER 邀请 GUARDIAN
+        UserPO invitee = new UserPO();
+        invitee.setUsername("m3guard_" + System.nanoTime());
+        invitee.setPhone("13700002222");
+        invitee.setPasswordHash(passwordEncoder.encode("pass1234"));
+        invitee.setCreatedAt(LocalDateTime.now());
+        userMapper.insert(invitee);
+        String guardianToken = jwtService.issueUserToken(invitee.getId());
+
+        mockMvc.perform(post("/api/elders/{id}/members", elderId).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"phone\":\"13700002222\"}"))
+                .andExpect(status().isOk());
+
+        // GUARDIAN 尝试邀请 → 403（M4 权限收口：管理操作仅 OWNER）
+        UserPO third = new UserPO();
+        third.setUsername("m3third_" + System.nanoTime());
+        third.setPhone("13700003333");
+        third.setPasswordHash(passwordEncoder.encode("pass1234"));
+        third.setCreatedAt(LocalDateTime.now());
+        userMapper.insert(third);
+
+        mockMvc.perform(post("/api/elders/{id}/members", elderId).header("Authorization", "Bearer " + guardianToken)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"phone\":\"13700003333\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(1003));
+
+        // GUARDIAN 尝试移除成员 → 403
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/elders/{id}/members/{userId}", elderId, invitee.getId())
+                        .header("Authorization", "Bearer " + guardianToken))
+                .andExpect(status().isForbidden());
+
+        // OWNER 移除 GUARDIAN → 200；重复移除 → 404；移除 OWNER 自己 → 400
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/elders/{id}/members/{userId}", elderId, invitee.getId())
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/elders/{id}/members/{userId}", elderId, invitee.getId())
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/elders/{id}/members/{userId}", elderId,
+                                jwtService.parse(token).userId())
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(1001));
+    }
+
+    @Test
     void elderTokenCannotManageProfile() throws Exception {
         String resp = mockMvc.perform(post("/api/elders").header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"奶奶\"}"))

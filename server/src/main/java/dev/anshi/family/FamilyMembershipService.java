@@ -25,4 +25,15 @@ public class FamilyMembershipService {
             throw new BizException(ErrorCode.FORBIDDEN, "不是该长辈的家庭成员");
         }
     }
+
+    /** 管理性操作（邀请/移除成员）仅 OWNER 可执行（M4 权限收口）。 */
+    public void assertOwner(Long userId, Long elderId) {
+        assertMember(userId, elderId);
+        FamilyMemberPO member = familyMemberMapper.selectOne(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<FamilyMemberPO>()
+                .eq(FamilyMemberPO::getElderId, elderId)
+                .eq(FamilyMemberPO::getUserId, userId));
+        if (!"OWNER".equals(member.getRole())) {
+            throw new BizException(ErrorCode.FORBIDDEN, "仅档案创建者（OWNER）可执行该操作");
+        }
+    }
 }

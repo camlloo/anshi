@@ -66,14 +66,24 @@ public class ElderController {
         return Result.ok();
     }
 
-    /** 邀请其他监护人（按手机号）。 */
+    /** 邀请其他监护人（按手机号，仅 OWNER）。 */
     @PostMapping("/{id}/members")
     public Result<Map<String, Long>> invite(@PathVariable Long id, @Valid @RequestBody InviteReq req,
                                             @AuthenticationPrincipal AuthPrincipal principal) {
         requireUser(principal);
-        membershipService.assertMember(principal.userId(), id);
+        membershipService.assertOwner(principal.userId(), id);
         Long invitedUserId = elderService.inviteGuardian(id, req.phone());
         return Result.ok(Map.of("userId", invitedUserId));
+    }
+
+    /** 移除家庭成员（仅 OWNER；OWNER 自身不可移除）。 */
+    @org.springframework.web.bind.annotation.DeleteMapping("/{id}/members/{userId}")
+    public Result<Void> removeMember(@PathVariable Long id, @PathVariable Long userId,
+                                     @AuthenticationPrincipal AuthPrincipal principal) {
+        requireUser(principal);
+        membershipService.assertOwner(principal.userId(), id);
+        elderService.removeMember(id, userId);
+        return Result.ok();
     }
 
     private static void requireUser(AuthPrincipal principal) {

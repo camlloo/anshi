@@ -7,7 +7,9 @@ import dev.anshi.plan.model.MealClock;
 import dev.anshi.plan.model.MissPolicy;
 import dev.anshi.plan.model.PlannedDose;
 import dev.anshi.plan.model.ScheduleSpec;
+import dev.anshi.dose.model.Actor;
 import dev.anshi.dose.model.DoseStatus;
+import dev.anshi.dose.model.DoseStateMachine;
 import dev.anshi.persistence.mapper.DoseRecordMapper;
 import dev.anshi.persistence.po.DosePlanPO;
 import dev.anshi.persistence.po.DoseRecordPO;
@@ -20,9 +22,12 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 
 /**
  * 把 plan 展开结果物化进 t_dose_record（PLAN-DSL §6 滚动窗口）。
@@ -38,6 +43,7 @@ public class DoseMaterializer {
 
     private final DoseRecordMapper doseRecordMapper;
     private final TaskRegistrar taskRegistrar;
+    private final DoseTaskExecutor taskExecutor;
     private final Clock clock;
 
     /** @return 新插入的 dose 行数。 */
@@ -93,7 +99,7 @@ public class DoseMaterializer {
         return days;
     }
 
-    /** @return 插入成功（含回填 id）的行；撞唯一键返回 null（幂等跳过）。 */
+    /** @return 插入成功（含回填 id）的行；版本重开成功的行；其余返回 null（幂等跳过）。 */
     private DoseRecordPO insert(DosePlanPO plan, PlannedDose dose) {
         DoseRecordPO row = new DoseRecordPO();
         row.setPlanId(plan.getId());
@@ -109,8 +115,46 @@ public class DoseMaterializer {
             doseRecordMapper.insert(row);
             return row;
         } catch (DuplicateKeyException ignored) {
-            // 并发展开或窗口重叠：唯一索引兜底，幂等跳过
+            // 唯一索引兜底：并发展开/窗口重叠 → 幂等跳过；变更链场景 → 尝试重开旧版本已取消的未来药
+            return reopenIfSuperseded(plan, dose);
+        }
+    }
+
+    /**
+     * 变更链重开（PLAN-DSL §6）：unique(plan_id, planned_at) 防重的前提下，
+     * 新版本物化撞上"旧版本已 CANCELLED 且尚未到点的 dose"时，将该行重开为 PENDING 并挂到新版本。
+     * 取消动作的留痕在 t_dose_event（PENDING→CANCELLED）永久保留，重开本身也留事件。
+     * 状态机依据：CANCELLED → PENDING 仅限 SYSTEM（见 DoseStateMachine）。
+     */
+    private DoseRecordPO reopenIfSuperseded(DosePlanPO plan, PlannedDose dose) {
+        DoseRecordPO existing = doseRecordMapper.selectOne(new LambdaQueryWrapper<DoseRecordPO>()
+                .eq(DoseRecordPO::getPlanId, plan.getId())
+                .eq(DoseRecordPO::getPlannedAt, dose.plannedAt()));
+        if (existing == null
+                || !DoseStatus.CANCELLED.name().equals(existing.getStatus())
+                || existing.getPlanVersion() >= plan.getVersion()) {
             return null;
         }
+        if (!DoseStateMachine.canTransit(DoseStatus.CANCELLED, DoseStatus.PENDING, Actor.SYSTEM)) {
+            throw new IllegalStateException("状态机拒绝版本重开");
+        }
+        int updated = doseRecordMapper.update(null, new LambdaUpdateWrapper<DoseRecordPO>()
+                .eq(DoseRecordPO::getId, existing.getId())
+                .eq(DoseRecordPO::getStatus, DoseStatus.CANCELLED.name())
+                .eq(DoseRecordPO::getPlanVersion, existing.getPlanVersion())
+                .set(DoseRecordPO::getPlanVersion, plan.getVersion())
+                .set(DoseRecordPO::getStatus, DoseStatus.PENDING.name())
+                .set(DoseRecordPO::getDoseText, dose.doseText())
+                .set(DoseRecordPO::getMissPolicy, dose.missPolicy().name())
+                .set(DoseRecordPO::getTakenAt, null)
+                .set(DoseRecordPO::getSkipReason, null));
+        if (updated == 0) {
+            return null;
+        }
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("planVersionRegenerated", plan.getVersion());
+        taskExecutor.recordEvent(existing, DoseStatus.CANCELLED, DoseStatus.PENDING, Actor.SYSTEM, detail);
+        log.info("版本重开：dose {} 从 v{} 重开为 v{}", existing.getId(), existing.getPlanVersion(), plan.getVersion());
+        return doseRecordMapper.selectById(existing.getId());
     }
 }

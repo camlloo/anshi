@@ -62,20 +62,21 @@ public class PlanAppService {
     public record CreatePlanReq(String spec, LocalDate anchorDate) {
     }
 
+    public record UpdatePlanReq(String spec, String reason) {
+    }
+
+    /** 创建方案：2101 静态校验 → 2102 dry-run → 落库 v1 → 立即物化未来 14 天。 */
     @Transactional
     public Map<String, Object> createPlan(Long medicationId, CreatePlanReq req, AuthPrincipal principal) {
         MedicationPO med = medicationService.mustFind(medicationId);
         assertWritable(med.getElderId(), principal);
 
-        // 2101：解析 + 静态校验（InvalidSpecException 由全局异常处理器翻译）
         ScheduleSpec spec = PlanEngine.parse(req.spec());
         LocalDate anchor = req.anchorDate() == null ? LocalDate.now(clock) : req.anchorDate();
         List<dev.anshi.plan.SpecError> errors = PlanEngine.validate(spec, anchor);
         if (!errors.isEmpty()) {
             throw new InvalidSpecException(errors);
         }
-
-        // 2102：dry-run 未来 14 天，空结果直接拒绝
         ElderPO elder = elderMapper.selectById(med.getElderId());
         PlanEngine.dryRun(spec, anchor, MealClockCodec.from(elder.getMealClock(), elder.getBedtime()));
 
@@ -90,12 +91,84 @@ public class PlanAppService {
         plan.setCreatedAt(LocalDateTime.now(clock));
         dosePlanMapper.insert(plan);
 
-        // 立即物化未来 14 天（不等 00:30 滚动任务），方案即时生效
         int expanded = materializer.materialize(plan, LocalDate.now(clock),
                 LocalDate.now(clock).plusDays(PlanEngine.HORIZON_DAYS - 1L),
                 MealClockCodec.from(elder.getMealClock(), elder.getBedtime()));
         log.info("方案 {} v{} 生效：物化 {} 条 dose", plan.getId(), plan.getVersion(), expanded);
         return Map.of("planId", plan.getId(), "version", plan.getVersion(), "expandedDoses", expanded);
+    }
+
+    /**
+     * 变更链（PLAN-DSL §6）：编辑方案 → version+1 新 spec（anchor 永不隐式重锚）→
+     * 旧版本未来 PENDING dose 批量 CANCELLED 留事件 → 新版本从今天起重生成
+     * （撞唯一键时由物化器重开旧版本已取消的未来药，见 DoseMaterializer.reopenIfSuperseded）。
+     */
+    @Transactional
+    public Map<String, Object> updatePlan(Long planId, UpdatePlanReq req, AuthPrincipal principal) {
+        DosePlanPO plan = dosePlanMapper.selectById(planId);
+        if (plan == null) {
+            throw new BizException(ErrorCode.NOT_FOUND);
+        }
+        assertWritable(plan.getElderId(), principal);
+        if (!PlanStatus.ACTIVE.name().equals(plan.getStatus())) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "方案已停用，不可修改");
+        }
+
+        // 新 spec 先完整走一遍校验/dry-run，不合法则一切保持原样
+        ScheduleSpec newSpec = PlanEngine.parse(req.spec());
+        List<dev.anshi.plan.SpecError> errors = PlanEngine.validate(newSpec, plan.getAnchorDate());
+        if (!errors.isEmpty()) {
+            throw new InvalidSpecException(errors);
+        }
+        ElderPO elder = elderMapper.selectById(plan.getElderId());
+        PlanEngine.dryRun(newSpec, plan.getAnchorDate(),
+                MealClockCodec.from(elder.getMealClock(), elder.getBedtime()));
+
+        int oldVersion = plan.getVersion();
+
+        // 1) 旧版本未来 PENDING dose 批量 CANCELLED 留事件（历史 dose 永不改动）
+        int cancelled = cancelFuturePending(planId, req.reason() == null ? "方案变更" : req.reason());
+
+        // 2) 方案升版
+        plan.setVersion(oldVersion + 1);
+        plan.setSpec(PlanEngine.toJson(newSpec));
+        plan.setEndDate(courseEnd(newSpec, plan.getAnchorDate()));
+        dosePlanMapper.updateById(plan);
+
+        // 3) 新版本从今天起重生成未来 14 天（重开机制接管同 plannedAt 的旧取消行）
+        int expanded = materializer.materialize(plan, LocalDate.now(clock),
+                LocalDate.now(clock).plusDays(PlanEngine.HORIZON_DAYS - 1L),
+                MealClockCodec.from(elder.getMealClock(), elder.getBedtime()));
+        log.info("方案 {} 变更 v{} → v{}：取消 {} 条，重生成 {} 条", planId, oldVersion, plan.getVersion(),
+                cancelled, expanded);
+        return Map.of("planId", planId, "version", plan.getVersion(),
+                "cancelledDoses", cancelled, "expandedDoses", expanded);
+    }
+
+    /** 取消方案未来全部 PENDING dose（停药与变更链共用），留事件。 */
+    private int cancelFuturePending(Long planId, String reason) {
+        List<DoseRecordPO> futurePending = doseRecordMapper.selectList(new LambdaQueryWrapper<DoseRecordPO>()
+                .eq(DoseRecordPO::getPlanId, planId)
+                .eq(DoseRecordPO::getStatus, DoseStatus.PENDING.name())
+                .ge(DoseRecordPO::getPlannedAt, LocalDateTime.now(clock)));
+        int cancelled = 0;
+        for (DoseRecordPO dose : futurePending) {
+            if (!DoseStateMachine.canTransit(DoseStatus.PENDING, DoseStatus.CANCELLED, Actor.SYSTEM)) {
+                throw new IllegalStateException("状态机拒绝 CANCELLED 迁移");
+            }
+            int updated = doseRecordMapper.update(null, new LambdaUpdateWrapper<DoseRecordPO>()
+                    .eq(DoseRecordPO::getId, dose.getId())
+                    .eq(DoseRecordPO::getStatus, DoseStatus.PENDING.name())
+                    .set(DoseRecordPO::getStatus, DoseStatus.CANCELLED.name()));
+            if (updated > 0) {
+                Map<String, Object> detail = new LinkedHashMap<>();
+                detail.put("reason", reason);
+                detail.put("planStopped", true);
+                taskExecutor.recordEvent(dose, DoseStatus.PENDING, DoseStatus.CANCELLED, Actor.SYSTEM, detail);
+                cancelled++;
+            }
+        }
+        return cancelled;
     }
 
     @Transactional
@@ -118,28 +191,7 @@ public class PlanAppService {
             medicationMapper.updateById(med);
         }
 
-        // 未来 PENDING dose 批量 CANCELLED（留事件；历史 dose 永不改动，只停未来）
-        List<DoseRecordPO> futurePending = doseRecordMapper.selectList(new LambdaQueryWrapper<DoseRecordPO>()
-                .eq(DoseRecordPO::getPlanId, planId)
-                .eq(DoseRecordPO::getStatus, DoseStatus.PENDING.name())
-                .ge(DoseRecordPO::getPlannedAt, LocalDateTime.now(clock)));
-        int cancelled = 0;
-        for (DoseRecordPO dose : futurePending) {
-            if (!DoseStateMachine.canTransit(DoseStatus.PENDING, DoseStatus.CANCELLED, Actor.SYSTEM)) {
-                throw new IllegalStateException("状态机拒绝 CANCELLED 迁移");
-            }
-            int updated = doseRecordMapper.update(null, new LambdaUpdateWrapper<DoseRecordPO>()
-                    .eq(DoseRecordPO::getId, dose.getId())
-                    .eq(DoseRecordPO::getStatus, DoseStatus.PENDING.name())
-                    .set(DoseRecordPO::getStatus, DoseStatus.CANCELLED.name()));
-            if (updated > 0) {
-                Map<String, Object> detail = new LinkedHashMap<>();
-                detail.put("reason", reason);
-                detail.put("planStopped", true);
-                taskExecutor.recordEvent(dose, DoseStatus.PENDING, DoseStatus.CANCELLED, Actor.SYSTEM, detail);
-                cancelled++;
-            }
-        }
+        int cancelled = cancelFuturePending(planId, reason);
         return Map.of("planId", planId, "cancelledDoses", cancelled);
     }
 

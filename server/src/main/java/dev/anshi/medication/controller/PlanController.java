@@ -31,6 +31,14 @@ public class PlanController {
         return Result.ok(planAppService.createPlan(id, req, principal));
     }
 
+    /** 变更方案（变更链）：version+1 重生成，旧版本未来 dose CANCELLED 留事件。 */
+    @org.springframework.web.bind.annotation.PutMapping("/api/plans/{id}")
+    public Result<Map<String, Object>> update(@PathVariable Long id,
+                                              @RequestBody PlanAppService.UpdatePlanReq req,
+                                              @AuthenticationPrincipal AuthPrincipal principal) {
+        return Result.ok(planAppService.updatePlan(id, req, principal));
+    }
+
     /** 停药（含原因，留事件）。 */
     @PostMapping("/api/plans/{id}/stop")
     public Result<Map<String, Object>> stop(@PathVariable Long id, @Valid @RequestBody StopReq req,

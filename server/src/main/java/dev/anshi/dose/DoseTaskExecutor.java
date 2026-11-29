@@ -50,9 +50,12 @@ public class DoseTaskExecutor {
                 "DOSE_REMIND", "DOSE", dose.getId(), Map.of("to", "ELDER"));
     }
 
-    /** T+30min 再催（stage→1）。 */
+    /** T+30min 再催（stage→1）。若 dose 当前策略已无再催阶段（如变更链后旧任务残留），按当前策略跳过。 */
     public void reRemind(DoseRecordPO dose) {
         if (!isPending(dose.getId())) {
+            return;
+        }
+        if (MissPolicy.valueOf(dose.getMissPolicy()).deadlineMin() <= 30) {
             return;
         }
         notifyService.submit("dose:reremind:" + dose.getId(), dose.getElderId(), "INAPP",
@@ -68,11 +71,15 @@ public class DoseTaskExecutor {
         if (!isPending(dose.getId())) {
             return;
         }
+        MissPolicy policy = MissPolicy.valueOf(dose.getMissPolicy());
+        if (policy.deadlineMin() <= 120) {
+            return; // 变更链后旧任务残留守卫：当前策略无升级阶段
+        }
         doseRecordMapper.update(null, new LambdaUpdateWrapper<DoseRecordPO>()
                 .eq(DoseRecordPO::getId, dose.getId())
                 .eq(DoseRecordPO::getStatus, DoseStatus.PENDING.name())
                 .set(DoseRecordPO::getEscalationStage, 2));
-        String template = MissPolicy.valueOf(dose.getMissPolicy()) == MissPolicy.HALVE_NOTICE
+        String template = policy == MissPolicy.HALVE_NOTICE
                 ? "DOSE_CONSULT_DOCTOR" : "DOSE_ESCALATED";
         for (Long userId : familyUserIds(dose.getElderId())) {
             notifyService.submit("dose:esc:%d:%d:INAPP".formatted(dose.getId(), userId),

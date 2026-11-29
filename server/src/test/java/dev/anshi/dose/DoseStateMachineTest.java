@@ -35,12 +35,21 @@ class DoseStateMachineTest {
     @Test
     void terminalStatesAreFrozen() {
         for (DoseStatus terminal : java.util.List.of(DoseStatus.TAKEN, DoseStatus.SKIPPED,
-                DoseStatus.MISSED, DoseStatus.CANCELLED)) {
+                DoseStatus.MISSED)) {
             for (DoseStatus to : DoseStatus.values()) {
                 assertFalse(DoseStateMachine.canTransit(terminal, to, Actor.ELDER),
-                        terminal + " 是终态，不可迁移到 " + to);
+                        terminal + " 是绝对终态，不可迁移到 " + to);
             }
         }
+    }
+
+    @Test
+    void cancelledReopenOnlyBySystemForVersionRegeneration() {
+        // 变更链机制根基：旧版本已取消的"未来药"由新版本重新生效——仅限 SYSTEM（引擎），人工不可重开
+        assertTrue(DoseStateMachine.canTransit(DoseStatus.CANCELLED, DoseStatus.PENDING, Actor.SYSTEM));
+        assertFalse(DoseStateMachine.canTransit(DoseStatus.CANCELLED, DoseStatus.PENDING, Actor.ELDER));
+        assertFalse(DoseStateMachine.canTransit(DoseStatus.CANCELLED, DoseStatus.PENDING, Actor.GUARDIAN));
+        assertFalse(DoseStateMachine.canTransit(DoseStatus.CANCELLED, DoseStatus.TAKEN, Actor.SYSTEM));
     }
 
     @Test
