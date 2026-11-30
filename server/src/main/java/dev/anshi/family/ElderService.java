@@ -138,6 +138,26 @@ public class ElderService {
         familyMemberMapper.deleteById(member.getId());
     }
 
+    /** 家庭成员列表（含账号信息）。 */
+    public List<Map<String, Object>> listMembers(Long elderId) {
+        List<FamilyMemberPO> members = familyMemberMapper.selectList(new LambdaQueryWrapper<FamilyMemberPO>()
+                .eq(FamilyMemberPO::getElderId, elderId)
+                .orderByAsc(FamilyMemberPO::getId));
+        List<Long> userIds = members.stream().map(FamilyMemberPO::getUserId).toList();
+        Map<Long, UserPO> users = userIds.isEmpty() ? Map.of()
+                : userMapper.selectBatchIds(userIds).stream()
+                        .collect(java.util.stream.Collectors.toMap(UserPO::getId, u -> u));
+        return members.stream().map(m -> {
+            UserPO user = users.get(m.getUserId());
+            Map<String, Object> view = new LinkedHashMap<>();
+            view.put("userId", m.getUserId());
+            view.put("role", m.getRole());
+            view.put("username", user == null ? null : user.getUsername());
+            view.put("phone", user == null ? null : user.getPhone());
+            return view;
+        }).toList();
+    }
+
     public String roleOf(Long userId, Long elderId) {
         FamilyMemberPO member = familyMemberMapper.selectOne(new LambdaQueryWrapper<FamilyMemberPO>()
                 .eq(FamilyMemberPO::getElderId, elderId)

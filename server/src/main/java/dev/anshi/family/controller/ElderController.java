@@ -28,10 +28,13 @@ public class ElderController {
 
     private final ElderService elderService;
     private final FamilyMembershipService membershipService;
+    private final dev.anshi.family.PairCodeService pairCodeService;
 
-    public ElderController(ElderService elderService, FamilyMembershipService membershipService) {
+    public ElderController(ElderService elderService, FamilyMembershipService membershipService,
+                           dev.anshi.family.PairCodeService pairCodeService) {
         this.elderService = elderService;
         this.membershipService = membershipService;
+        this.pairCodeService = pairCodeService;
     }
 
     @PostMapping
@@ -66,6 +69,15 @@ public class ElderController {
         return Result.ok();
     }
 
+    /** 家庭成员列表（家庭成员可见）。 */
+    @GetMapping("/{id}/members")
+    public Result<?> listMembers(@PathVariable Long id,
+                                 @AuthenticationPrincipal AuthPrincipal principal) {
+        requireUser(principal);
+        membershipService.assertMember(principal.userId(), id);
+        return Result.ok(elderService.listMembers(id));
+    }
+
     /** 邀请其他监护人（按手机号，仅 OWNER）。 */
     @PostMapping("/{id}/members")
     public Result<Map<String, Long>> invite(@PathVariable Long id, @Valid @RequestBody InviteReq req,
@@ -84,6 +96,24 @@ public class ElderController {
         membershipService.assertOwner(principal.userId(), id);
         elderService.removeMember(id, userId);
         return Result.ok();
+    }
+
+    /** 查看长辈平板配对码（没有则生成；家庭成员可见）。 */
+    @GetMapping("/{id}/pair-code")
+    public Result<?> pairCode(@PathVariable Long id,
+                              @AuthenticationPrincipal AuthPrincipal principal) {
+        requireUser(principal);
+        membershipService.assertMember(principal.userId(), id);
+        return Result.ok(pairCodeService.current(id));
+    }
+
+    /** 刷新配对码（仅 OWNER）：旧码立即作废。 */
+    @PostMapping("/{id}/pair-code")
+    public Result<?> rotatePairCode(@PathVariable Long id,
+                                    @AuthenticationPrincipal AuthPrincipal principal) {
+        requireUser(principal);
+        membershipService.assertOwner(principal.userId(), id);
+        return Result.ok(pairCodeService.generate(id));
     }
 
     private static void requireUser(AuthPrincipal principal) {

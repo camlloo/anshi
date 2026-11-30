@@ -30,9 +30,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String header = request.getHeader("Authorization");
-        if (header != null && header.startsWith("Bearer ")) {
+        // EventSource 无法携带请求头：SSE 允许 ?token= 查询参数鉴权（仅 /api/stream 使用）
+        String queryToken = "/api/stream".equals(request.getRequestURI())
+                ? request.getParameter("token") : null;
+        String bearer = header != null && header.startsWith("Bearer ")
+                ? header.substring(7) : queryToken;
+        if (bearer != null) {
             try {
-                JwtService.AuthPrincipal principal = jwtService.parse(header.substring(7));
+                JwtService.AuthPrincipal principal = jwtService.parse(bearer);
                 String role = principal.isElder() ? "ROLE_ELDER" : "ROLE_USER";
                 var authentication = new UsernamePasswordAuthenticationToken(
                         principal, null, List.of(new SimpleGrantedAuthority(role)));

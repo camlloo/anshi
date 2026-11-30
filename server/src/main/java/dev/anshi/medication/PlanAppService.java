@@ -59,6 +59,27 @@ public class PlanAppService {
     private final FamilyMembershipService membershipService;
     private final Clock clock;
 
+    public MedicationPO mustFindMedication(Long medicationId) {
+        return medicationService.mustFind(medicationId);
+    }
+
+    /** 药品下的方案列表（药箱页展示，新版本在前）。 */
+    public List<Map<String, Object>> listPlans(Long medicationId) {
+        return dosePlanMapper.selectList(new LambdaQueryWrapper<DosePlanPO>()
+                        .eq(DosePlanPO::getMedicationId, medicationId)
+                        .orderByDesc(DosePlanPO::getVersion))
+                .stream().map(p -> {
+                    Map<String, Object> view = new LinkedHashMap<>();
+                    view.put("id", p.getId());
+                    view.put("version", p.getVersion());
+                    view.put("status", p.getStatus());
+                    view.put("anchorDate", p.getAnchorDate());
+                    view.put("endDate", p.getEndDate());
+                    view.put("spec", PlanEngine.parse(p.getSpec()));
+                    return view;
+                }).toList();
+    }
+
     public record CreatePlanReq(String spec, LocalDate anchorDate) {
     }
 
